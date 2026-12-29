@@ -52,7 +52,7 @@ try {
   // parseRefineSearch — id/title required; URL from origin+prefix+jobId+slug,
   // with the jobId path segment percent-encoded.
   const phJson = { refineSearch: { status: 200, totalHits: 42, data: { jobs: [
-    { jobId: '98098', title: 'Sr Analyst', location: 'France', postedDate: '2026-05-07T18:25:30.000+0000' },
+    { jobId: '98098', reqId: 'R-123456', title: 'Sr Analyst', location: 'France', postedDate: '2026-05-07T18:25:30.000+0000' },
     { jobId: '', title: 'No id — dropped' },
     { jobId: '5', title: '' },
     { jobId: '12/34', title: 'Slash Id' },
@@ -62,11 +62,13 @@ try {
   else fail(`phenom.parseRefineSearch() wrong: total=${phTotal} rows=${phRows.length}`);
   if (phRows[0]?.url === 'https://careers.exampleco.com/global/en/job/98098/Sr-Analyst') pass('phenom.parseRefineSearch() builds the {origin}/{prefix}/job/{id}/{slug} URL');
   else fail(`phenom.parseRefineSearch() url wrong: ${JSON.stringify(phRows[0]?.url)}`);
+  if (phRows[0]?.requisitionId === 'R-123456') pass('phenom.parseRefineSearch() captures the employer requisition id without using the posting id');
+  else fail(`phenom.parseRefineSearch() requisitionId wrong: ${JSON.stringify(phRows[0]?.requisitionId)}`);
   if (phRows[1]?.url === 'https://careers.exampleco.com/global/en/job/12%2F34/Slash-Id') pass('phenom.parseRefineSearch() percent-encodes a jobId path segment');
   else fail(`phenom.parseRefineSearch() encoding wrong: ${JSON.stringify(phRows[1]?.url)}`);
 
   // fetch — paginates by from/size until totalHits, dedups, sends the facet.
-  const mkJob = (id) => ({ jobId: String(id), title: `Job ${id}`, location: 'Germany', postedDate: '2026-05-07T18:25:30.000+0000' });
+  const mkJob = (id) => ({ jobId: String(id), ...(id === 1 ? { reqId: 'R-0001' } : {}), title: `Job ${id}`, location: 'Germany', postedDate: '2026-05-07T18:25:30.000+0000' });
   const phPage = (ids) => ({ refineSearch: { status: 200, totalHits: 150, data: { jobs: ids.map(mkJob) } } });
   const phPages = [phPage(Array.from({ length: 100 }, (_, i) => i + 1)), phPage([100, 101, 102])];
   let phCalls = 0;
@@ -75,6 +77,8 @@ try {
   const phJobs = await phenom.fetch({ name: 'ExampleCo', api: 'https://careers.exampleco.com', phenom: { selectedFields: { country: ['Germany'] } } }, phCtx);
   if (phJobs.length === 102 && phCalls === 2 && new Set(phJobs.map((j) => j.url)).size === 102) pass('phenom.fetch() paginates via from/size and dedups across pages');
   else fail(`phenom.fetch() returned ${phJobs.length} jobs after ${phCalls} calls`);
+  if (phJobs[0]?.requisitionId === 'R-0001') pass('phenom.fetch() carries the employer requisition id into the scan job');
+  else fail(`phenom.fetch() requisitionId propagation wrong: ${JSON.stringify(phJobs[0]?.requisitionId)}`);
   if (phSawFacet && phSawFacet.country?.[0] === 'Germany') pass('phenom.fetch() forwards selected_fields facet filters');
   else fail(`phenom.fetch() dropped the facet: ${JSON.stringify(phSawFacet)}`);
 

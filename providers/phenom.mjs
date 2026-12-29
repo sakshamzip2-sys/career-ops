@@ -10,6 +10,7 @@ import { fetchJsonWithRetry, sleep } from './_http.mjs';
 import { decodeEntities } from './_html-entities.mjs';
 import { safeEncodeURIComponent } from './_safe-url.mjs';
 import { markTruncated } from '../lib/board-truncation.mjs';
+import { coerceId } from './_ids.mjs';
 
 // Phenom People provider — the "CareerConnect" career sites many large
 // enterprises run (branded domains like careers.exampleco.com). The search
@@ -148,12 +149,14 @@ export function parseRefineSearch(json, cfg) {
     // aborts this loop; id is also the dedup key. Drop just this one.
     const encodedId = safeEncodeURIComponent(id);
     if (encodedId === null) continue;
+    const requisitionId = coerceId(job.reqId);
     rows.push({
       id,
       title,
       url: `${cfg.origin}/${cfg.urlPrefix}/job/${encodedId}/${slugify(title)}`,
       location: jobLocation(job),
       postedAt: parsePhenomDate(job.postedDate || job.dateCreated),
+      ...(requisitionId === undefined ? {} : { requisitionId }),
     });
   }
   return { total, rows, rawCount: list.length };
@@ -268,6 +271,7 @@ export default {
         fresh++;
         const job = { title: row.title, url: row.url, company: entry.name, location: row.location };
         if (typeof row.postedAt === 'number') job.postedAt = row.postedAt;
+        if (typeof row.requisitionId === 'string') job.requisitionId = row.requisitionId;
         jobs.push(job);
       }
       if (fresh === 0) break; // server ignored `from` (or we've looped)
